@@ -134,13 +134,42 @@ function getEntryNames(repo, treeHash) {
     return readTreeObject(repo, treeHash).map(entry => entry.name)
 }
 
-// To implement later 
-// findEntryByPath
+/**
+ * Resolve a slash-separated path within a tree.
+ * @param {Repository} repo Repository containing the tree objects.
+ * @param {string} treeHash Full hash of the starting tree.
+ * @param {string} filePath Nonempty path relative to the starting tree.
+ * @returns {{mode: string, type: string, name: string, hash: string}|null}
+ *   The final entry, or null for a missing component or a non-tree ancestor.
+ * @throws {ValidationError} If the repository or path is invalid.
+ * @throws {InvalidHashError} If the starting hash is invalid.
+ * @throws {Error} If a tree cannot be read or parsed.
+ */
+function findEntryByPath(repo, treeHash, filePath) {
+    if (typeof repo?.paths?.objects !== 'string' || !repo.paths.objects) {
+        throw new ValidationError('Repository object directory is required')
+    }
+    if (!isValidHash(treeHash)) throw new InvalidHashError(treeHash)
+    if (typeof filePath !== 'string' || !filePath || filePath.startsWith('/')) {
+        throw new ValidationError('A nonempty relative path is required')
+    }
+
+    const components = filePath.split('/')
+    let hash = treeHash
+    for (const [index, name] of components.entries()) {
+        const entry = findEntry(repo, hash, name)
+        if (!entry || index === components.length - 1) return entry
+        if (entry.type !== OBJECT_TYPES.TREE) return null
+        hash = entry.hash
+    }
+}
+
 module.exports = {
     // serializeTree,
     writeTreeObject,
     readTreeObject,
     findEntry,
+    findEntryByPath,
     findEntryHash,
     validateTreeEntry
 }
