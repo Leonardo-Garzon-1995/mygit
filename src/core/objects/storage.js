@@ -79,14 +79,14 @@ function writeObject(repo, type, content) {
 }
 
 /**
- * Read and parse a mygit object 
- * 
- * @param {Repository} repo 
- * @param {String} hash 
- * @returns {Object}
+ * Read a serialized mygit object without parsing it.
+ *
+ * @param {Repository} repo Repository containing the object.
+ * @param {string} hash Full object hash or unique prefix.
+ * @returns {Buffer} Decompressed bytes in the format `<type> <size>\0<content>`.
+ * @throws {ObjectNotFoundError} If the object cannot be found.
  */
-function readObject(repo, hash) {
-
+function readObjectRaw(repo, hash) {
     const resolvedHash = resolveObjectHash(repo, hash)
 
     const filePath = objectPath(repo, resolvedHash)
@@ -97,9 +97,18 @@ function readObject(repo, hash) {
 
     const compressed = fs.readFileBuffer(filePath)
 
-    const serialized = decompress(compressed)
+    return decompress(compressed)
+}
 
-    return parseObject(serialized)
+/**
+ * Read and parse a mygit object
+ *
+ * @param {Repository} repo
+ * @param {string} hash
+ * @returns {Object}
+ */
+function readObject(repo, hash) {
+    return parseObject(readObjectRaw(repo, hash))
 }
 
 /**
@@ -172,6 +181,7 @@ module.exports = {
     serializeObject,
     parseObject,
     writeObject,
+    readObjectRaw,
     readObject,
     objectExists,
     computeObjectHash,
